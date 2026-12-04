@@ -1,5 +1,10 @@
 # JP — journal des nouveautés
 
+## 0.1.1 — 2026-12-04
+- Sans réseau : l’appli ne reste plus sur un écran blanc ou un chargement sans fin (copie de secours au bout de 3 s si le réseau est faible ; Firebase gardé d’une version à l’autre ; tout premier lancement hors ligne : appli vide + bandeau « Hors ligne »).
+- Quitter une fiche modifiée (retour, croix, toucher à côté) demande « Enregistrer / Ne pas enregistrer / Continuer à modifier ».
+- Touche retour d’Android : ferme d’abord la fenêtre ouverte (fiche, menu, Notes…), puis remonte jusqu’à l’accueil.
+
 ## 0.1.0 — 2026-11-18
 - Première version.
 - Nouvelle JP : coller la référence (« Cass. civ. 1re, 30 mars 2022, n° 19-17.996 »), l'appli remplit juridiction, formation, date et numéro.

@@ -15,7 +15,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 import { JURIDICTIONS, decouper, libelle, dateLongue } from "./reference.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const NOM_APPLI = "app-jp";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -300,6 +300,16 @@ let rechargerApres = false;  // nouvelle version arrivée pendant qu'une fiche �
 function empiler(fermer) { pile.push(fermer); history.pushState({ jp: pile.length }, ""); }
 function depiler() { history.back(); }
 addEventListener("popstate", () => {
+  // Formulaire modifié : il reste ouvert (on remet son étape) et on demande
+  if (couche?.nom === "form" && !lacherForm && pile.length && photoForm() !== couche.photo) {
+    history.pushState({ jp: pile.length }, "");
+    GardeFiche.demander().then(r => {
+      if (r === "enregistrer") validerFormulaire();
+      else if (r === "jeter") { lacherForm = true; depiler(); }
+    });
+    return;
+  }
+  lacherForm = false;
   const f = pile.pop();
   if (f) f();
   if (!pile.length && rechargerApres) location.reload();
@@ -379,8 +389,13 @@ function ouvrirFormulaire(id) {
   ouvrirPanneau(htmlFormulaire(!!existante));
   dessinerTags();
   dessinerPucesForm();
+  couche.photo = photoForm();
   if (!existante) setTimeout(() => $("f-ref").focus(), 50);
 }
+
+// Empreinte du formulaire : sert à demander « Enregistrer ? » en le quittant
+const photoForm = () => GardeFiche.photo($("panneau"), [brouillon.tags, brouillon.imp, brouillon.portee]);
+let lacherForm = false;   // « Ne pas enregistrer » choisi
 
 function htmlFormulaire(modif) {
   const b = brouillon;
