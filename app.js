@@ -15,7 +15,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 import { JURIDICTIONS, decouper, libelle, dateLongue } from "./reference.js";
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const NOM_APPLI = "app-jp";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -32,19 +32,27 @@ const couleurJur = j => `var(--j-${j || "fond"})`;
 const couleurPor = p => `var(--p-${p || "precision"})`;
 
 // ---------- 1. Réglages de l'appareil (pas synchronisés) ----------
-let reglages = { theme: "auto", animations: "completes", couleur: "jur" };
+let reglages = { theme: "auto", animations: "completes", couleur: "jur", tri: "date", refs: "complet" };
 try { Object.assign(reglages, JSON.parse(localStorage.getItem("jp-reglages")) || {}); } catch (e) {}
 function changerReglage(cle, val) {
   reglages[cle] = val;
   try { localStorage.setItem("jp-reglages", JSON.stringify(reglages)); } catch (e) {}
 }
 const couleurDe = jp => reglages.couleur === "por" ? couleurPor(jp.portee) : couleurJur(jp.jur);
+// Liste et frise : référence courte (sans numéro) si réglée ; la fiche garde toujours la complète
+const libelleListe = jp => libelle(jp, reglages.refs === "court");
+const TRIS = {
+  date: (a, b) => (b.date || "").localeCompare(a.date || ""),
+  imp: (a, b) => b.imp - a.imp || TRIS.date(a, b),
+  jur: (a, b) => (JURIDICTIONS[a.jur] || "~").localeCompare(JURIDICTIONS[b.jur] || "~", "fr") || TRIS.date(a, b)
+};
 
 // ---------- 2. Données et synchro ----------
 // Une JP = un document Firestore (users/{uid}/app-jp/donnees/jps/{id}) :
 // pas de limite de taille globale, et chaque fiche se synchronise seule (la dernière modif gagne).
 let jps = new Map();
 let idees = "";
+let texteCompte = "";   // Réglages › Compte
 let db = null, auth = null, colJps = null, refDonnees = null;
 let metaSynchro = null;
 
@@ -105,7 +113,7 @@ function demarrerFirebase() {
   onAuthStateChanged(auth, user => {
     if (!user) { $("ecran-connexion").hidden = false; $("appli").hidden = true; return; }
     $("ecran-connexion").hidden = true; $("appli").hidden = false;
-    $("compte-info").textContent = `Connecté : ${user.displayName || user.email}`;
+    texteCompte = `Connecté : ${user.displayName || user.email}`;
     refDonnees = doc(db, "users", user.uid, NOM_APPLI, "donnees");
     colJps = collection(refDonnees, "jps");
     onSnapshot(colJps, { includeMetadataChanges: true }, snap => {
@@ -129,7 +137,7 @@ function demarrerDemo() {
     idees = d.idees || "";
   } catch (e) { jps = new Map(); }
   $("ecran-connexion").hidden = true; $("appli").hidden = false;
-  $("compte-info").textContent = "Mode démo : données gardées sur cet appareil.";
+  texteCompte = "Mode démo : données gardées sur cet appareil.";
   majSynchro(null);
   dessiner();
 }
@@ -176,7 +184,7 @@ function jpsFiltrees() {
     (!filtre.por.size || filtre.por.has(jp.portee)) &&
     (!filtre.imp.size || filtre.imp.has(String(jp.imp))) &&
     (!q || simple([libelle(jp), jp.ref, jp.tags.join(" "), jp.resume, jp.citations, PORTEES[jp.portee]].join(" ")).includes(q))
-  ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  ).sort(TRIS[reglages.tri] || TRIS.date);
 }
 
 function basculer(ensemble, val) { ensemble.has(val) ? ensemble.delete(val) : ensemble.add(val); dessiner(); }
@@ -260,7 +268,7 @@ function dessinerFrise(liste) {
       .sort((a, b) => b.imp - a.imp)
       .forEach(jp => {
         const choisi = couche && couche.id === jp.id ? " choisi" : "";
-        s += `<circle class="pt${choisi}" data-id="${jp.id}" cx="${xDe(jp.date).toFixed(1)}" cy="${y}" r="${RAYON[jp.imp]}" fill="${couleurDe(jp)}"><title>${echapper(libelle(jp))}${jp.portee ? " · " + PORTEES[jp.portee] : ""}</title></circle>`;
+        s += `<circle class="pt${choisi}" data-id="${jp.id}" cx="${xDe(jp.date).toFixed(1)}" cy="${y}" r="${RAYON[jp.imp]}" fill="${couleurDe(jp)}"><title>${echapper(libelleListe(jp))}${jp.portee ? " · " + PORTEES[jp.portee] : ""}</title></circle>`;
       });
   });
   zone.innerHTML = s + "</svg>";
@@ -284,7 +292,7 @@ function dessinerListe(liste) {
   $("liste").innerHTML = liste.map(jp => `
     <button class="ligne-jp${couche && couche.id === jp.id ? " choisi" : ""}" type="button" data-id="${jp.id}">
       <i class="pt i${jp.imp}" style="background:${couleurDe(jp)}"></i>
-      <span class="ref">${echapper(libelle(jp))}</span>
+      <span class="ref">${echapper(libelleListe(jp))}</span>
       ${jp.portee ? `<span class="portee" style="--pc:${couleurPor(jp.portee)}">${PORTEES[jp.portee]}</span>` : "<span></span>"}
       ${jp.resume ? `<span class="resume">${echapper(jp.resume.split("\n")[0])}</span>` : ""}
       ${jp.tags.length ? `<span class="tags">${jp.tags.map(t => `<span class="etiq">${echapper(t)}</span>`).join("")}</span>` : ""}
@@ -506,10 +514,31 @@ function ouvrirEcran(id) {
   empiler(() => cacher(e));
   majReglages();
 }
+// Écran dessiné par reglages-communs.js (même ordre partout), avec les classes de JP
+ReglagesCommuns.init({
+  appli: NOM_APPLI, nom: "JP", version: VERSION,
+  classes: { titre: "groupe-titre", groupe: "groupe", ligne: "rangee", valeur: "valeur", segments: "seg",
+    boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "btn-icone", corps: "plein-corps", panneau: "" },
+  icone: nom => nom === "chevron" ? `<svg class="ic chevron"><use href="#i-chevron"></use></svg>` : "",
+  theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
+  notes: () => NotesIdees.ouvrir(idees, enregistrerIdees),
+  excel: { exporter, importer: () => $("fichier-import").click() },
+  compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); depiler(); } },
+  reinit: { cles: ["jp-reglages"] },
+  pret: () => MODE_DEMO || !!colJps,
+  apres: () => majSynchro()
+});
+const choixReglage = (nom, cle, choix) => ({ nom, choix, lire: () => reglages[cle], changer: v => { changerReglage(cle, v); dessiner(); } });
 function majReglages() {
-  $("val-theme").textContent = { auto: "Auto", clair: "Clair", sombre: "Sombre" }[reglages.theme];
-  document.querySelectorAll("[data-theme-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeChoix === reglages.theme));
-  document.querySelectorAll("[data-anim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.anim === reglages.animations));
+  ReglagesCommuns.dessiner($("reglages-communs"), {
+    avant: [{ titre: "Liste et frise", lignes: [
+      choixReglage("Tri", "tri", [["date", "Date"], ["imp", "Importance"], ["jur", "Juridiction"]]),
+      choixReglage("Références", "refs", [["complet", "Complètes"], ["court", "Courtes"]]),
+      choixReglage("Couleur", "couleur", [["jur", "Juridiction"], ["por", "Portée"]])
+    ] }],
+    affichage: [{ nom: "Animations", choix: [["completes", "Complètes"], ["simples", "Simples"]], lire: () => reglages.animations,
+      changer: v => { changerReglage("animations", v); document.documentElement.classList.toggle("anim-simples", v === "simples"); } }]
+  });
 }
 
 // ---------- 7. Excel ----------
@@ -546,7 +575,8 @@ async function exporter() {
     ws.getColumn("date").numFmt = "dd/mm/yyyy";
     ["resume", "citations"].forEach(k => ws.getColumn(k).eachCell((c, n) => { if (n > 1) c.alignment = { vertical: "top", wrapText: true }; }));
     await telechargerClasseur(classeur, NOM_APPLI);
-  } catch (e) { console.error(e); toast("Export impossible : " + e.message); }
+    return true;
+  } catch (e) { console.error(e); toast("Export impossible : " + e.message); return false; }
 }
 
 // Lecture « brute » : garde les vraies dates et les liens (la lecture commune ne garde que le texte)
@@ -612,14 +642,11 @@ document.addEventListener("click", e => {
 
   if (d.ouvrir === "nouvelle") return ouvrirFormulaire(null);
   if (d.ouvrir === "reglages") return ouvrirEcran("ecran-reglages");
-  if (d.ouvrir === "theme") return ouvrirEcran("ecran-theme");
   if (d.ouvrir === "notes") { NotesIdees.ouvrir(idees, enregistrerIdees); return; }
   if (d.ouvrir === "filtres") { montrer($("tiroir-filtres"), "voile-filtres"); empiler(() => cacher($("tiroir-filtres"), "voile-filtres")); return; }
   if (c.hasAttribute("data-fermer")) return depiler();
   if (c.id === "btn-filtres-zero") { filtre.jur.clear(); filtre.por.clear(); filtre.imp.clear(); dessiner(); return; }
 
-  if (d.themeChoix) { changerReglage("theme", d.themeChoix); window.appliquerTheme(d.themeChoix); majReglages(); return; }
-  if (d.anim) { changerReglage("animations", d.anim); document.documentElement.classList.toggle("anim-simples", d.anim === "simples"); majReglages(); return; }
 
   // Panneau
   if (d.action === "fermer") return depiler();
@@ -642,9 +669,6 @@ $("voile-panneau").addEventListener("click", depiler);
 $("voile-filtres").addEventListener("click", depiler);
 $("recherche").addEventListener("input", e => { filtre.q = e.target.value; dessiner(); });
 $("btn-connexion").addEventListener("click", seConnecter);
-$("btn-deconnexion").addEventListener("click", () => { if (auth) signOut(auth); depiler(); });
-$("btn-export").addEventListener("click", exporter);
-$("btn-import").addEventListener("click", () => $("fichier-import").click());
 $("fichier-import").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(f); });
 
 // Saisie dans le formulaire : découpe de la référence, sujets
@@ -698,5 +722,4 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   });
 }
 
-$("version").textContent = VERSION;
 if (MODE_DEMO) demarrerDemo(); else demarrerFirebase();

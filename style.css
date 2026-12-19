@@ -241,4 +241,5 @@ button.rangee:hover { background: var(--survol); }
 }
 
 /* Couleurs des modules communs (champs-mobile.js, notes-idees.js) */
-.pm-voile, .ni-ecran { --pm-fond: var(--carte); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--trait); --pm-accent: var(--accent); --pm-champ: var(--fond); --pm-appui: var(--survol); --pm-police: var(--police); }
+.pm-voile, .ni-ecran, .rc-zone, .rc-ecran, .rc-bulle { --pm-fond: var(--carte); --pm-texte: var(--texte); --pm-discret: var(--discret); --pm-trait: var(--trait); --pm-accent: var(--accent); --pm-champ: var(--fond); --pm-appui: var(--survol); --pm-police: var(--police); --rc-fond: var(--fond); --rc-danger: var(--danger); }
+h2.groupe-titre { margin: 0; font-weight: 400; display: flex; justify-content: space-between; }

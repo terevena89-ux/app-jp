@@ -87,9 +87,9 @@ export function dateLongue(iso) {
 }
 
 // Référence affichée, recomposée depuis les champs
-export function libelle(jp) {
+export function libelle(jp, court = false) {
   const morceaux = [jp.formation || JURIDICTIONS[jp.jur] || "Décision"];
   if (jp.date) morceaux.push(dateLongue(jp.date));
-  if (jp.numero) morceaux.push(/^C-/i.test(jp.numero) ? "aff. " + jp.numero : "n° " + jp.numero);
+  if (jp.numero && !court) morceaux.push(/^C-/i.test(jp.numero) ? "aff. " + jp.numero : "n° " + jp.numero);
   return morceaux.join(", ");
 }
