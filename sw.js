@@ -1,6 +1,6 @@
 // Service worker : garde une copie des fichiers pour ouvrir l'appli sans réseau.
 // À CHAQUE NOUVELLE VERSION : changer le numéro ci-dessous.
-const CACHE = "jp-v0.1.2";
+const CACHE = "jp-v0.1.3";
 
 const FICHIERS = [
   "./", "index.html", "style.css", "app.js", "reference.js", "champs-mobile.js", "notes-idees.js", "garde-fiche.js", "reglages-communs.js", "CHANGELOG.md",

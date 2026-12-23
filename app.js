@@ -15,7 +15,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 import { JURIDICTIONS, decouper, libelle, dateLongue } from "./reference.js";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const NOM_APPLI = "app-jp";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -95,7 +95,15 @@ function supprimerJp(id) {
   dessiner();
 }
 
+// Document « donnees » reçu ? Avant, idees est vide : l'enregistrer remplacerait mes vraies notes
+let donneesRecues = false;
+function peutEcrire() {
+  if (MODE_DEMO || donneesRecues) return true;
+  toast(navigator.onLine ? "Chargement : réessaie dans un instant" : "Hors ligne : attends le réseau pour modifier");
+  return false;
+}
 function enregistrerIdees(texte) {
+  if (!peutEcrire()) return;
   idees = texte;
   if (MODE_DEMO) sauverDemo();
   else setDoc(refDonnees, { idees }, { merge: true }).catch(erreurEcriture);
@@ -123,7 +131,9 @@ function demarrerFirebase() {
       dessiner();
       if (couche && couche.nom === "fiche") rafraichirFiche();
     });
-    onSnapshot(refDonnees, snap => {
+    // metadata : sans elle, « absent du cache » puis « absent du serveur » ne donne qu'un appel (donneesRecues resterait faux)
+    onSnapshot(refDonnees, { includeMetadataChanges: true }, snap => {
+      if (snap.exists() || !snap.metadata.fromCache) donneesRecues = true;
       idees = (snap.exists() && snap.data().idees) || "";
       NotesIdees.maj(idees);
     });
@@ -521,7 +531,7 @@ ReglagesCommuns.init({
     boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "btn-icone", corps: "plein-corps", panneau: "" },
   icone: nom => nom === "chevron" ? `<svg class="ic chevron"><use href="#i-chevron"></use></svg>` : "",
   theme: { lire: () => reglages.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
-  notes: () => NotesIdees.ouvrir(idees, enregistrerIdees),
+  notes: () => { if (peutEcrire()) NotesIdees.ouvrir(idees, enregistrerIdees); },
   excel: { exporter, importer: () => $("fichier-import").click() },
   compte: { info: () => texteCompte, synchro: $("bloc-synchro"), deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); depiler(); } },
   reinit: { cles: ["jp-reglages"] },
@@ -642,7 +652,7 @@ document.addEventListener("click", e => {
 
   if (d.ouvrir === "nouvelle") return ouvrirFormulaire(null);
   if (d.ouvrir === "reglages") return ouvrirEcran("ecran-reglages");
-  if (d.ouvrir === "notes") { NotesIdees.ouvrir(idees, enregistrerIdees); return; }
+  if (d.ouvrir === "notes") { if (peutEcrire()) NotesIdees.ouvrir(idees, enregistrerIdees); return; }
   if (d.ouvrir === "filtres") { montrer($("tiroir-filtres"), "voile-filtres"); empiler(() => cacher($("tiroir-filtres"), "voile-filtres")); return; }
   if (c.hasAttribute("data-fermer")) return depiler();
   if (c.id === "btn-filtres-zero") { filtre.jur.clear(); filtre.por.clear(); filtre.imp.clear(); dessiner(); return; }

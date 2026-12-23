@@ -1,5 +1,8 @@
 # JP — journal des nouveautés
 
+## 0.1.3 — 2026-12-23
+- Corrigé : les notes pouvaient être remplacées si elles étaient modifiées avant d’être reçues. L’appli attend maintenant de les avoir.
+
 ## 0.1.2 — 2026-12-18
 - Réglages dans l’ordre commun à toutes mes applis : Liste et frise, puis Affichage › Données › Compte › À propos.
 - Liste et frise : tri (Date / Importance / Juridiction), références complètes ou courtes (sans numéro, la fiche garde tout), couleur de la frise par défaut.
