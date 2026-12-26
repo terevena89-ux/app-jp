@@ -1,5 +1,8 @@
 # JP — journal des nouveautés
 
+## 0.1.4 — 2026-12-26
+- Corrigé : l’appli ne s’ouvrait plus sans réseau après la mise à jour d’une autre appli. Chacune ne supprime plus que ses propres anciennes copies.
+
 ## 0.1.3 — 2026-12-23
 - Corrigé : les notes pouvaient être remplacées si elles étaient modifiées avant d’être reçues. L’appli attend maintenant de les avoir.
 

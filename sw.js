@@ -1,6 +1,6 @@
 // Service worker : garde une copie des fichiers pour ouvrir l'appli sans réseau.
 // À CHAQUE NOUVELLE VERSION : changer le numéro ci-dessous.
-const CACHE = "jp-v0.1.3";
+const CACHE = "jp-v0.1.4";
 
 const FICHIERS = [
   "./", "index.html", "style.css", "app.js", "reference.js", "champs-mobile.js", "notes-idees.js", "garde-fiche.js", "reglages-communs.js", "CHANGELOG.md",
@@ -31,7 +31,8 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(noms => Promise.all(noms.filter(n => n !== CACHE && n !== LIBS).map(n => caches.delete(n))))
+      // Caches shared by all my apps (same github.io origin): only delete our own prefix, else the others die offline
+      .then(noms => Promise.all(noms.filter(n => n.startsWith("jp-") && n !== CACHE && n !== LIBS).map(n => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
